@@ -33,14 +33,15 @@ export default function PostAuth() {
         const isMasterAdmin = backendUser.email === "utkarsh0907.edu@gmail.com";
 
         if (backendUser.role === "admin" || isMasterAdmin) {
-          navigate("/admin/analytics/overview");
-        } else if (backendUser.role === "student") {
+          navigate("/admin/dashboard");
+        } else if (backendUser.role === "student" && backendUser.is_approved) {
           navigate("/student/dashboard");
-        } else if (backendUser.role === "alumni") {
+        } else if (backendUser.role === "alumni" && backendUser.is_approved) {
           navigate("/alumni/dashboard");
         } else {
           navigate("/setup");
         }
+
       } catch (err) {
         // Fallback for network issues or uninitialized profiles
         navigate("/setup");

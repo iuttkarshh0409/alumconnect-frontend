@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth, useClerk, useUser } from "@clerk/clerk-react";
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'sonner';
@@ -8,17 +8,20 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { GraduationCap, School, BookOpen, UserCircle, Loader2, Info, ChevronRight, Sparkles, BookOpenCheck } from 'lucide-react';
+import { GraduationCap, School, BookOpen, UserCircle, Loader2, Info, ChevronRight, Sparkles, BookOpenCheck, ShieldAlert } from 'lucide-react';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL;
 
 const SetupProfile = () => {
   const navigate = useNavigate();
   const { getToken, isLoaded, isSignedIn } = useAuth();
+  const { signOut } = useClerk();
+  const { user: clerkUser } = useUser();
 
   const [loading, setLoading] = useState(false);
   const [institutes, setInstitutes] = useState([]);
   const [checking, setChecking] = useState(true);
+  const [showPendingModal, setShowPendingModal] = useState(false);
 
   const [formData, setFormData] = useState({
     role: "",
@@ -26,7 +29,18 @@ const SetupProfile = () => {
     department: "",
     graduation_year: new Date().getFullYear(),
     bio: "",
+    verification_type: "roll_number",
+    verification_value: "",
+    name: "",
+    designation: "",
+    access_code: ""
   });
+
+  useEffect(() => {
+    if (clerkUser && !formData.name) {
+      setFormData(prev => ({ ...prev, name: clerkUser.fullName || "" }));
+    }
+  }, [clerkUser, formData.name]);
 
   /* ===============================
      1️⃣ Redirect if already setup
@@ -41,10 +55,15 @@ const SetupProfile = () => {
           headers: { Authorization: `Bearer ${token}` },
         });
 
-        if (res.data.role) {
+        if (res.data.status === "pending") {
+          setShowPendingModal(true);
+          return;
+        }
+
+        if (res.data.role && res.data.is_approved) {
           if (res.data.role === "student") navigate("/student/dashboard");
           else if (res.data.role === "alumni") navigate("/alumni/dashboard");
-          else if (res.data.role === "admin") navigate("/admin/analytics/overview");
+          else if (res.data.role === "admin") navigate("/admin/dashboard");
           return;
         }
       } catch (err) {
@@ -84,6 +103,18 @@ const SetupProfile = () => {
       return;
     }
 
+    if (formData.role !== "admin" && !formData.verification_value.trim()) {
+      toast.error("Please provide verification details.");
+      return;
+    }
+
+    if (formData.role === "admin") {
+      if (!formData.name.trim() || !formData.designation.trim() || formData.access_code.trim() !== "LV088RRLO") {
+        toast.error("Please provide valid administrator credentials and access code.");
+        return;
+      }
+    }
+
     setLoading(true);
 
     try {
@@ -97,32 +128,43 @@ const SetupProfile = () => {
         }
       );
 
-      toast.success("Profile setup completed!");
-
-      if (formData.role === "student") navigate("/student/dashboard");
-      else if (formData.role === "alumni") navigate("/alumni/dashboard");
-      else if (formData.role === "admin") navigate("/admin/analytics/overview");
+      if (formData.role === "admin") {
+        toast.success("Administrator credentials verified!");
+        // Small delay to let toast display nicely
+        setTimeout(() => {
+          window.location.href = "/admin/dashboard";
+        }, 1500);
+      } else {
+        toast.success("Details submitted for verification!");
+        setShowPendingModal(true);
+      }
 
     } catch (err) {
       const detail = err.response?.data?.detail;
-
-      if (detail === "Profile already set up") {
-        const token = await getToken();
-        const me = await axios.get(`${API_URL}/api/auth/me`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-
-        const role = me.data.role;
-        if (role === "student") navigate("/student/dashboard");
-        else if (role === "alumni") navigate("/alumni/dashboard");
-        else if (role === "admin") navigate("/admin/analytics/overview");
-      } else {
-        toast.error(detail || "Failed to setup profile");
-      }
+      toast.error(detail || "Failed to setup profile");
     } finally {
       setLoading(false);
     }
   };
+
+  const handlePendingClose = async () => {
+    try {
+      await signOut();
+    } catch (e) {
+      console.error(e);
+    }
+    window.location.href = "/";
+  };
+
+  useEffect(() => {
+    if (showPendingModal) {
+      const timer = setTimeout(() => {
+        handlePendingClose();
+      }, 7000);
+      return () => clearTimeout(timer);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showPendingModal]);
 
   if (checking) {
     return (
@@ -149,6 +191,12 @@ const SetupProfile = () => {
       label: "Alumni",
       description: "Graduated and giving back",
       icon: GraduationCap,
+    },
+    {
+      id: "admin",
+      label: "Administrator",
+      description: "Manage system moderation & registrations",
+      icon: ShieldAlert,
     }
   ];
 
@@ -168,6 +216,13 @@ const SetupProfile = () => {
       buttonColor: "bg-[#CFB53B] hover:bg-[#CFB53B]/90 shadow-[#CFB53B]/20",
       accentIcon: BookOpenCheck
     },
+    admin: {
+      heading: "Administrator Verification",
+      subtitle: "Secure portal onboarding for verified platform coordinators.",
+      bioPlaceholder: "",
+      buttonColor: "bg-slate-900 hover:bg-slate-950 shadow-slate-900/20",
+      accentIcon: ShieldAlert
+    },
     default: {
       heading: "Join the Network",
       subtitle: "Personalize your experience to connect with the right people.",
@@ -181,7 +236,41 @@ const SetupProfile = () => {
   const AccentIcon = currentContent.accentIcon;
 
   return (
-    <div className="min-h-screen bg-[#FDFDFB] flex items-center justify-center p-6 text-slate-800">
+    <div className="min-h-screen bg-[#FDFDFB] flex items-center justify-center p-6 text-slate-800 relative">
+      
+      {/* PENDING APPROVAL MODAL */}
+      {showPendingModal && (
+        <div className="fixed inset-0 bg-[#002147]/40 backdrop-blur-md flex items-center justify-center z-50 p-4 animate-in fade-in duration-300">
+          <div className="bg-white rounded-3xl p-8 max-w-md w-full text-center shadow-2xl border border-slate-100 transform scale-100 transition-all duration-300 animate-in zoom-in-95">
+            <div className="w-16 h-16 bg-amber-50 rounded-full flex items-center justify-center mx-auto mb-6 text-amber-500">
+              <ShieldAlert className="w-8 h-8 animate-pulse" />
+            </div>
+            <h2 className="text-2xl font-serif font-bold text-[#002147] mb-3">Identity Pending Verification</h2>
+            <p className="text-slate-600 leading-relaxed mb-6 font-medium">
+              waiting for approval by the admin. stay tuned and check your inbox soon...
+            </p>
+            <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden mb-6">
+              <div className="h-full bg-amber-500 rounded-full animate-[loading-bar_7s_linear_forward]" style={{ width: '100%', animation: 'shrink 7s linear forwards' }}></div>
+            </div>
+            <Button 
+              onClick={handlePendingClose}
+              className="w-full bg-[#002147] hover:bg-[#002147]/90 text-white py-3.5 rounded-xl font-bold transition-all"
+            >
+              Sign Out & Close
+            </Button>
+            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-4">
+              Redirecting to homepage shortly...
+            </p>
+          </div>
+          <style>{`
+            @keyframes shrink {
+              from { width: 100%; }
+              to { width: 0%; }
+            }
+          `}</style>
+        </div>
+      )}
+
       <div className="bg-white rounded-3xl shadow-[0_20px_50px_rgba(0,33,71,0.05)] max-w-2xl w-full p-10 border border-slate-100 overflow-hidden relative">
         <div className={`absolute top-0 left-0 w-full h-1.5 transition-colors duration-500 ${formData.role === 'student' ? 'bg-[#4A6C6F]' : formData.role === 'alumni' ? 'bg-[#CFB53B]' : 'bg-[#002147]'}`} />
         
@@ -250,133 +339,279 @@ const SetupProfile = () => {
           {/* MAIN FORM FIELDS */}
           {formData.role && (
             <div className="space-y-10 animate-in fade-in slide-in-from-bottom-6 duration-700 fill-mode-both">
-              <div className="relative">
-                <div className="absolute inset-0 flex items-center" aria-hidden="true">
-                  <div className="w-full border-t border-slate-100"></div>
-                </div>
-                <div className="relative flex justify-center">
-                  <span className="bg-white px-4 text-xs font-bold uppercase tracking-[0.2em] text-slate-300">Academic Details</span>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-2">
-                <div className="space-y-3.5">
-                  <div className="flex items-center gap-2">
-                    <School className="w-4 h-4 text-[#002147]/60" />
-                    <Label className="text-slate-700 font-bold text-sm">Institution</Label>
-                  </div>
-                  <Select
-                    value={formData.institute_id}
-                    onValueChange={(value) =>
-                      setFormData({ ...formData, institute_id: value, department: "" })
-                    }
-                  >
-                    <SelectTrigger className="h-14 border-slate-200 rounded-xl focus:ring-[#002147] focus:border-[#002147] bg-slate-50/30 transition-colors hover:bg-white">
-                      <SelectValue placeholder="Choose campus" />
-                    </SelectTrigger>
-                    <SelectContent className="max-h-[300px]">
-                      {institutes.map((inst) => (
-                        <SelectItem key={inst.institute_id} value={inst.institute_id} className="py-3">
-                          {inst.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className={`space-y-3.5 transition-all duration-300 ${!selectedInstitute ? "opacity-30 grayscale pointer-events-none" : "opacity-100"}`}>
-                  <div className="flex items-center gap-2">
-                    <BookOpen className="w-4 h-4 text-[#002147]/60" />
-                    <Label className="text-slate-700 font-bold text-sm">Department</Label>
-                  </div>
-                  <Select
-                    value={formData.department}
-                    onValueChange={(value) =>
-                      setFormData({ ...formData, department: value })
-                    }
-                    disabled={!selectedInstitute}
-                  >
-                    <SelectTrigger className="h-14 border-slate-200 rounded-xl focus:ring-[#002147] focus:border-[#002147] bg-slate-50/30 transition-colors hover:bg-white">
-                      <SelectValue placeholder="Field of study" />
-                    </SelectTrigger>
-                    <SelectContent className="max-h-[300px]">
-                      {selectedInstitute?.departments.map((dept) => (
-                        <SelectItem key={dept} value={dept} className="py-3">
-                          {dept}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <div className="space-y-3.5">
-                  <div className="flex items-center gap-2">
-                    <GraduationCap className="w-4 h-4 text-[#002147]/60" />
-                    <Label className="text-slate-700 font-bold text-sm">Graduation Year</Label>
-                  </div>
-                  <Input
-                    type="number"
-                    min="1950"
-                    max="2030"
-                    className="h-14 border-slate-200 rounded-xl focus:ring-[#002147] focus:border-[#002147] bg-slate-50/30 transition-colors hover:bg-white font-mono"
-                    value={formData.graduation_year}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        graduation_year: Number(e.target.value),
-                      })
-                    }
-                  />
-                  <div className="flex items-center gap-1.5 px-1">
-                    <Info className="w-3 h-3 text-slate-300" />
-                    <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Planned or actual date</span>
-                  </div>
-                </div>
-
-                <div className="space-y-3.5">
-                  <div className="flex items-center gap-2">
-                    <UserCircle className="w-4 h-4 text-[#002147]/60" />
-                    <Label className="text-slate-700 font-bold text-sm">A Bit About You</Label>
-                  </div>
-                  <Textarea
-                    rows={1}
-                    className="min-h-[56px] border-slate-200 rounded-xl focus:ring-[#002147] focus:border-[#002147] bg-slate-50/30 transition-colors hover:bg-white resize-none py-4 leading-relaxed"
-                    placeholder={currentContent.bioPlaceholder}
-                    value={formData.bio}
-                    onChange={(e) =>
-                      setFormData({ ...formData, bio: e.target.value })
-                    }
-                  />
-                </div>
-              </div>
-
-              {/* ACTION: SUBMIT */}
-              <div className="pt-8">
-                <Button
-                  type="submit"
-                  disabled={
-                    loading ||
-                    !formData.role ||
-                    !formData.institute_id ||
-                    !formData.department
-                  }
-                  className={`w-full text-white h-16 rounded-2xl text-xl font-bold shadow-xl transition-all duration-300 hover:-translate-y-1 active:scale-[0.98] disabled:opacity-50 disabled:translate-y-0 ${currentContent.buttonColor}`}
-                >
-                  {loading ? (
-                    <div className="flex items-center gap-3">
-                      <Loader2 className="w-6 h-6 animate-spin" />
-                      <span>Creating Profile...</span>
+              {formData.role === "admin" ? (
+                <>
+                  <div className="relative">
+                    <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                      <div className="w-full border-t border-slate-100"></div>
                     </div>
-                  ) : (
-                    "Complete Setup"
-                  )}
-                </Button>
-                <p className="text-center text-[10px] font-bold text-slate-300 mt-6 uppercase tracking-[0.2em]">
-                  Secure verification by AlumConnect
-                </p>
-              </div>
+                    <div className="relative flex justify-center">
+                      <span className="bg-white px-4 text-xs font-bold uppercase tracking-[0.2em] text-slate-350">Admin Credentials</span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-6">
+                    <div className="space-y-3.5">
+                      <div className="flex items-center gap-2">
+                        <UserCircle className="w-4 h-4 text-[#002147]/60" />
+                        <Label className="text-slate-700 font-bold text-sm">Full Name</Label>
+                      </div>
+                      <Input
+                        type="text"
+                        required
+                        className="h-14 border-slate-200 rounded-xl focus:ring-[#002147] focus:border-[#002147] bg-slate-50/30 transition-colors hover:bg-white font-medium"
+                        placeholder="Enter your full name"
+                        value={formData.name}
+                        onChange={(e) =>
+                          setFormData({ ...formData, name: e.target.value })
+                        }
+                      />
+                    </div>
+
+                    <div className="space-y-3.5">
+                      <div className="flex items-center gap-2">
+                        <BookOpenCheck className="w-4 h-4 text-[#002147]/60" />
+                        <Label className="text-slate-700 font-bold text-sm">Designation</Label>
+                      </div>
+                      <Input
+                        type="text"
+                        required
+                        className="h-14 border-slate-200 rounded-xl focus:ring-[#002147] focus:border-[#002147] bg-slate-50/30 transition-colors hover:bg-white font-medium"
+                        placeholder="e.g. System Administrator, Dean"
+                        value={formData.designation}
+                        onChange={(e) =>
+                          setFormData({ ...formData, designation: e.target.value })
+                        }
+                      />
+                    </div>
+
+                    <div className="space-y-3.5">
+                      <div className="flex items-center gap-2">
+                        <ShieldAlert className="w-4 h-4 text-red-500 animate-pulse" />
+                        <Label className="text-slate-700 font-bold text-sm">Unique Access Code</Label>
+                      </div>
+                      <Input
+                        type="password"
+                        required
+                        autoComplete="new-password"
+                        className="h-14 border-slate-200 rounded-xl focus:ring-red-500 focus:border-red-500 bg-slate-50/30 transition-colors hover:bg-white font-mono font-bold"
+                        placeholder="Enter administrative access code"
+                        value={formData.access_code}
+                        onChange={(e) =>
+                          setFormData({ ...formData, access_code: e.target.value })
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  {/* ACTION: SUBMIT ADMIN */}
+                  <div className="pt-8">
+                    <Button
+                      type="submit"
+                      disabled={
+                        loading ||
+                        !formData.name.trim() ||
+                        !formData.designation.trim() ||
+                        formData.access_code.trim() !== "LV088RRLO"
+                      }
+                      className={`w-full text-white h-16 rounded-2xl text-xl font-bold shadow-xl transition-all duration-300 hover:-translate-y-1 active:scale-[0.98] disabled:opacity-50 disabled:translate-y-0 ${currentContent.buttonColor}`}
+                    >
+                      {loading ? (
+                        <div className="flex items-center gap-3">
+                          <Loader2 className="w-6 h-6 animate-spin" />
+                          <span>Verifying access code...</span>
+                        </div>
+                      ) : (
+                        "Verify & Onboard Admin"
+                      )}
+                    </Button>
+                    <p className="text-center text-[10px] font-bold text-slate-300 mt-6 uppercase tracking-[0.2em]">
+                      Secure Administrative Authentication
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="relative">
+                    <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                      <div className="w-full border-t border-slate-100"></div>
+                    </div>
+                    <div className="relative flex justify-center">
+                      <span className="bg-white px-4 text-xs font-bold uppercase tracking-[0.2em] text-slate-300">Academic Details</span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-2">
+                    <div className="space-y-3.5">
+                      <div className="flex items-center gap-2">
+                        <School className="w-4 h-4 text-[#002147]/60" />
+                        <Label className="text-slate-700 font-bold text-sm">Institution</Label>
+                      </div>
+                      <Select
+                        value={formData.institute_id}
+                        onValueChange={(value) =>
+                          setFormData({ ...formData, institute_id: value, department: "" })
+                        }
+                      >
+                        <SelectTrigger className="h-14 border-slate-200 rounded-xl focus:ring-[#002147] focus:border-[#002147] bg-slate-50/30 transition-colors hover:bg-white">
+                          <SelectValue placeholder="Choose campus" />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-[300px]">
+                          {institutes.map((inst) => (
+                            <SelectItem key={inst.institute_id} value={inst.institute_id} className="py-3">
+                              {inst.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className={`space-y-3.5 transition-all duration-300 ${!selectedInstitute ? "opacity-30 grayscale pointer-events-none" : "opacity-100"}`}>
+                      <div className="flex items-center gap-2">
+                        <BookOpen className="w-4 h-4 text-[#002147]/60" />
+                        <Label className="text-slate-700 font-bold text-sm">Department</Label>
+                      </div>
+                      <Select
+                        value={formData.department}
+                        onValueChange={(value) =>
+                          setFormData({ ...formData, department: value })
+                        }
+                        disabled={!selectedInstitute}
+                      >
+                        <SelectTrigger className="h-14 border-slate-200 rounded-xl focus:ring-[#002147] focus:border-[#002147] bg-slate-50/30 transition-colors hover:bg-white">
+                          <SelectValue placeholder="Field of study" />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-[300px]">
+                          {selectedInstitute?.departments.map((dept) => (
+                            <SelectItem key={dept} value={dept} className="py-3">
+                              {dept}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div className="space-y-3.5">
+                      <div className="flex items-center gap-2">
+                        <GraduationCap className="w-4 h-4 text-[#002147]/60" />
+                        <Label className="text-slate-700 font-bold text-sm">Graduation Year</Label>
+                      </div>
+                      <Input
+                        type="number"
+                        min="1950"
+                        max="2030"
+                        className="h-14 border-slate-200 rounded-xl focus:ring-[#002147] focus:border-[#002147] bg-slate-50/30 transition-colors hover:bg-white font-mono"
+                        value={formData.graduation_year}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            graduation_year: Number(e.target.value),
+                          })
+                        }
+                      />
+                      <div className="flex items-center gap-1.5 px-1">
+                        <Info className="w-3 h-3 text-slate-350" />
+                        <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Planned or actual date</span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-3.5">
+                      <div className="flex items-center gap-2">
+                        <UserCircle className="w-4 h-4 text-[#002147]/60" />
+                        <Label className="text-slate-700 font-bold text-sm">A Bit About You</Label>
+                      </div>
+                      <Textarea
+                        rows={1}
+                        className="min-h-[56px] border-slate-200 rounded-xl focus:ring-[#002147] focus:border-[#002147] bg-slate-50/30 transition-colors hover:bg-white resize-none py-4 leading-relaxed"
+                        placeholder={currentContent.bioPlaceholder}
+                        value={formData.bio}
+                        onChange={(e) =>
+                          setFormData({ ...formData, bio: e.target.value })
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  {/* IDENTITY VERIFICATION SECTION */}
+                  <div className="relative">
+                    <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                      <div className="w-full border-t border-slate-100"></div>
+                    </div>
+                    <div className="relative flex justify-center">
+                      <span className="bg-white px-4 text-xs font-bold uppercase tracking-[0.2em] text-slate-350">Identity Verification</span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div className="space-y-3.5">
+                      <div className="flex items-center gap-2">
+                        <BookOpenCheck className="w-4 h-4 text-[#002147]/60" />
+                        <Label className="text-slate-700 font-bold text-sm">Verification Method</Label>
+                      </div>
+                      <Select
+                        value={formData.verification_type}
+                        onValueChange={(value) =>
+                          setFormData({ ...formData, verification_type: value })
+                        }
+                      >
+                        <SelectTrigger className="h-14 border-slate-200 rounded-xl focus:ring-[#002147] focus:border-[#002147] bg-slate-50/30 transition-colors hover:bg-white">
+                          <SelectValue placeholder="Verification Method" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="roll_number" className="py-3">Enrollment / Roll Number</SelectItem>
+                          <SelectItem value="college_email" className="py-3">Official College Email</SelectItem>
+                          <SelectItem value="college_id_card" className="py-3">ID Card Image Link</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-3.5">
+                      <div className="flex items-center gap-2">
+                        <Sparkles className="w-4 h-4 text-[#002147]/60" />
+                        <Label className="text-slate-700 font-bold text-sm">Verification Value / Detail</Label>
+                      </div>
+                      <Input
+                        type="text"
+                        className="h-14 border-slate-200 rounded-xl focus:ring-[#002147] focus:border-[#002147] bg-slate-50/30 transition-colors hover:bg-white font-medium"
+                        placeholder={formData.verification_type === "college_email" ? "name@university.edu" : formData.verification_type === "college_id_card" ? "Image URL or link" : "e.g. 2022-MCA-042"}
+                        value={formData.verification_value}
+                        onChange={(e) =>
+                          setFormData({ ...formData, verification_value: e.target.value })
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  {/* ACTION: SUBMIT STANDARD */}
+                  <div className="pt-8">
+                    <Button
+                      type="submit"
+                      disabled={
+                        loading ||
+                        !formData.role ||
+                        !formData.institute_id ||
+                        !formData.department ||
+                        !formData.verification_value.trim()
+                      }
+                      className={`w-full text-white h-16 rounded-2xl text-xl font-bold shadow-xl transition-all duration-300 hover:-translate-y-1 active:scale-[0.98] disabled:opacity-50 disabled:translate-y-0 ${currentContent.buttonColor}`}
+                    >
+                      {loading ? (
+                        <div className="flex items-center gap-3">
+                          <Loader2 className="w-6 h-6 animate-spin" />
+                          <span>Submitting details...</span>
+                        </div>
+                      ) : (
+                        "Submit for Verification"
+                      )}
+                    </Button>
+                    <p className="text-center text-[10px] font-bold text-slate-350 mt-6 uppercase tracking-[0.2em]">
+                      Secure verification by AlumConnect
+                    </p>
+                  </div>
+                </>
+              )}
             </div>
           )}
         </form>

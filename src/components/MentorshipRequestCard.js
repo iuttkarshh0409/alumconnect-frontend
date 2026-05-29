@@ -54,6 +54,18 @@ const MentorshipRequestCard = ({ request, userRole, onUpdate }) => {
   };
 
   const getStatusIcon = () => {
+    if (userRole === "student") {
+      if (request.admin_approval_status === "pending_admin_approval") {
+        return <Clock className="w-5 h-5 text-amber-500" />;
+      }
+      if (request.admin_approval_status === "rejected_by_admin") {
+        return <XCircle className="w-5 h-5 text-red-500" />;
+      }
+      if (request.admin_approval_status === "approved_by_admin" && request.status === "pending") {
+        return <Clock className="w-5 h-5 text-yellow-500" />;
+      }
+    }
+
     switch (request.status) {
       case "pending":
         return <Clock className="w-5 h-5 text-yellow-600 dark:text-yellow-500" />;
@@ -69,6 +81,18 @@ const MentorshipRequestCard = ({ request, userRole, onUpdate }) => {
   };
 
   const getStatusColor = () => {
+    if (userRole === "student") {
+      if (request.admin_approval_status === "pending_admin_approval") {
+        return "border-l-amber-400";
+      }
+      if (request.admin_approval_status === "rejected_by_admin") {
+        return "border-l-red-500";
+      }
+      if (request.admin_approval_status === "approved_by_admin" && request.status === "pending") {
+        return "border-l-yellow-400";
+      }
+    }
+
     switch (request.status) {
       case "pending":
         return "border-l-yellow-500";
@@ -113,7 +137,15 @@ const MentorshipRequestCard = ({ request, userRole, onUpdate }) => {
           <div className="flex items-center gap-2 mb-2">
             {getStatusIcon()}
             <span className="font-semibold text-[#002147] dark:text-slate-200 capitalize">
-              {request.status}
+              {userRole === "student" ? (
+                request.admin_approval_status === "pending_admin_approval" 
+                  ? "Awaiting Admin Review" 
+                  : request.admin_approval_status === "rejected_by_admin" 
+                  ? "Rejected by Admin"
+                  : request.admin_approval_status === "approved_by_admin" && request.status === "pending"
+                  ? "Awaiting Alumni Action"
+                  : request.status
+              ) : request.status}
             </span>
           </div>
           <h4 className="text-lg font-semibold text-[#002147] dark:text-white mb-1">

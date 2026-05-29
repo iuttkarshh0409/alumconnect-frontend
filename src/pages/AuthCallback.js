@@ -32,7 +32,7 @@ const AuthCallback = () => {
         if (!user.role) navigate("/setup");
         else if (user.role === "student") navigate("/student/dashboard");
         else if (user.role === "alumni") navigate("/alumni/dashboard");
-        else if (user.role === "admin") navigate("/admin/analytics/overview");
+        else if (user.role === "admin") navigate("/admin/dashboard");
         else navigate("/setup");
       } catch (err) {
         console.error("Post-auth failed", err);
