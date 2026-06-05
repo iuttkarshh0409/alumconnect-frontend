@@ -1,70 +1,128 @@
-# Getting Started with Create React App
+# AlumConnect Frontend
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+AlumConnect is a premium, modern, and high-performance web application designed to bridge the gap between college students and institute alumni. This repository contains the React-based frontend application, featuring modern UI components, smooth transitions, real-time messaging, and role-based dashboards.
 
-## Available Scripts
+---
 
-In the project directory, you can run:
+## 🚀 Key Features
 
-### `npm start`
+* **Dual Portal Dashboards**: Customized, user-centric dashboards for **Students**, **Alumni**, and **Administrators**.
+* **Real-time Chat**: Fully integrated chat system powered by Socket.io, facilitating direct messaging between mentors and students upon request approval.
+* **Onboarding & Verification**: Seamless verification onboarding flow for alumni and students, including administrative access verification codes for scoped control.
+* **Mentorship Matching**: Integrated system allowing students to request mock interviews, resume reviews, or general guidance from alumni (limited to 3 concurrent active requests).
+* **Community Board**: Forum for sharing posts and comments, complete with user flagging and instant admin moderation.
+* **Talent Radar**: An interactive, visual matching radar system mapping matching student profiles for alumni based on department alignment (e.g. MCA, case-insensitive) and graduation years.
+* **Modern Aesthetic & Styling**: Fully responsive design leveraging Tailwind CSS, Lucide icons, Framer Motion for animations, and Radix UI components (shadcn/ui setup) with native light/dark mode support.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+---
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+## 🛠️ Technology Stack
 
-### `npm test`
+* **Core Framework**: React (v18.2.0)
+* **Routing**: React Router DOM (v7)
+* **Build Tooling & Configuration**: CRACO (Create React App Configuration Override)
+* **State Management & Data Fetching**: TanStack React Query (v5) & Axios
+* **Real-time Engine**: Socket.io-client (v4)
+* **Authentication & Identity**: Clerk React (v5)
+* **Styling**: Tailwind CSS (v3) & Radix UI / Shadcn
+* **Animations**: Framer Motion (v12)
+* **Charts & Analytics**: Recharts (v3)
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+---
 
-### `npm run build`
+## 📁 Project Structure
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+```text
+alumconnect-frontend/
+├── public/                 # Static assets and HTML template
+├── src/
+│   ├── components/         # Reusable UI & Layout Components
+│   │   ├── admin/          # Admin-specific components
+│   │   ├── community/      # Forum & post elements
+│   │   ├── ui/             # Radix / Shadcn base components
+│   │   ├── ChatSheet.js    # Interactive chat panel
+│   │   └── InboxSheet.js   # Sidebar listing conversations
+│   ├── hooks/              # Custom React Hooks
+│   ├── lib/                # Utility configurations (e.g., Axios instance)
+│   ├── pages/              # Main Route Pages
+│   │   ├── AdminDashboard  # Admin control center
+│   │   ├── AlumniDashboard # Alumni workspace
+│   │   ├── AlumniDirectory # Multi-filter alumni catalog (with Talent Radar)
+│   │   ├── CommunityPage   # Forums and interaction
+│   │   ├── LandingPage     # Marketing & entrance page
+│   │   └── SetupProfile    # Onboarding screens
+│   ├── App.js              # Application routing & core providers
+│   ├── index.js            # React entry point
+│   └── index.css           # Global stylesheet & Tailwind directives
+```
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+---
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+## ⚙️ Environment Variables
 
-### `npm run eject`
+Create a `.env` file in the root of the `alumconnect-frontend` directory:
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+```env
+# Backend API Base URL
+REACT_APP_BACKEND_URL=http://localhost:8000
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+# Clerk Publishable Key (Authentication Provider)
+REACT_APP_CLERK_PUBLISHABLE_KEY=your_clerk_publishable_key
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+# Health Check & Visual Editing switches
+ENABLE_HEALTH_CHECK=false
+ENABLE_VISUAL_EDITS=false
+```
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+---
 
-## Learn More
+## 💻 Local Setup & Development
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+### Prerequisites
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+* **Node.js** (v18.x or above recommended)
+* **Yarn** (v1.22.x or above) or **npm** (v9.x or above)
 
-### Code Splitting
+### 1. Installation
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+Clone the repository and install all dependencies:
 
-### Analyzing the Bundle Size
+```bash
+# Using Yarn
+yarn install
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+# Or using npm
+npm install
+```
 
-### Making a Progressive Web App
+### 2. Run the Development Server
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
+Start the application locally on `http://localhost:3000`:
 
-### Advanced Configuration
+```bash
+# Using Yarn
+yarn start
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
+# Or using npm
+npm run start
+```
 
-### Deployment
+### 3. Production Build
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
+To compile and optimize the application for production deployment:
 
-### `npm run build` fails to minify
+```bash
+# Using Yarn
+yarn build
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+# Or using npm
+npm run build
+```
+
+---
+
+## 🤝 Contribution Guidelines
+
+1. **Format & Lint**: Ensure formatting complies with local ESLint rules before committing.
+2. **Branch Naming**: Use `feature/` or `bugfix/` prefixes for new branches.
+3. **Commit Messages**: Write clear, imperative-style commit messages (e.g., `feat: integrate Socket.io chat receipt events`).
