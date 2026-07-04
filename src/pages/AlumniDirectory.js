@@ -86,11 +86,12 @@ const AlumniDirectory = () => {
   const [currentUserProfile, setCurrentUserProfile] = useState(null);
   const [locationStats, setLocationStats] = useState([]);
 
-  const fetchAlumni = useCallback(async () => {
-    if (!isLoaded || !isSignedIn) return;
+  const fetchAlumni = useCallback(() => {
+  if (!isLoaded || !isSignedIn) return;
+  const controller = new AbortController();
 
+  const run = async () => {
     setLoading(true);
-
     try {
       const token = await getToken();
 
@@ -108,6 +109,7 @@ const AlumniDirectory = () => {
           headers: {
             Authorization: `Bearer ${token}`,
           },
+           signal: controller.signal,
         }
       );
 
@@ -515,7 +517,7 @@ const AlumniDirectory = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {[1, 2, 3, 4, 5, 6].map((i) => <SkeletonCard key={i} />)}
                 </div>
-              ) : alumni.length === 0 ? (
+              ) : filteredAlumni.length === 0 ? (
                 <div className="py-20 text-center bg-slate-50/50 rounded-[3rem] border-2 border-dashed border-slate-100">
                   <h3 className="font-black text-slate-400">No Pioneers Found</h3>
                   <Button variant="link" onClick={clearFilters} className="mt-4 text-[#002147]">Reset Parameters</Button>
