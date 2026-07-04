@@ -158,7 +158,7 @@ const AlumniDirectory = () => {
     } finally {
       setLoading(false);
     }
-  }, [filters, searchTerm, getToken, isLoaded, isSignedIn]);
+  }, [filters, getToken, isLoaded, isSignedIn]);
 
   useEffect(() => {
     const fetchMe = async () => {
