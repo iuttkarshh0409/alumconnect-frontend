@@ -1,3 +1,4 @@
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@clerk/clerk-react";
@@ -64,6 +65,7 @@ const AlumniDirectory = () => {
   const { getToken, isLoaded, isSignedIn } = useAuth();
 
   const [alumni, setAlumni] = useState([]);
+  const [rawAlumni, setRawAlumni] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState({
     company: "",
@@ -109,16 +111,7 @@ const AlumniDirectory = () => {
         }
       );
 
-      let filteredData = response.data;
-      if (searchTerm) {
-        filteredData = filteredData.filter(a => 
-          a.user?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          a.company?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          a.job_domain?.toLowerCase().includes(searchTerm.toLowerCase())
-        );
-      }
-
-      setAlumni(filteredData);
+      setRawAlumni(response.data);
 
       // Feature 3: Calculate Global Footprint (Location Stats)
       const locations = response.data.map(a => a.city || a.country).filter(Boolean);
@@ -159,6 +152,15 @@ const AlumniDirectory = () => {
       setLoading(false);
     }
   }, [filters, getToken, isLoaded, isSignedIn]);
+  const filteredAlumni = useMemo(() => {
+  if (!searchTerm) return rawAlumni;
+  const lower = searchTerm.toLowerCase();
+  return rawAlumni.filter(a =>
+    a.user?.name?.toLowerCase().includes(lower) ||
+    a.company?.toLowerCase().includes(lower) ||
+    a.job_domain?.toLowerCase().includes(lower)
+  );
+}, [rawAlumni, searchTerm]);
 
   useEffect(() => {
     const fetchMe = async () => {
@@ -468,7 +470,7 @@ const AlumniDirectory = () => {
                   </div>
                 </div>
                 <div className="flex gap-6 overflow-x-auto pb-6 -mx-2 px-2 no-scrollbar scroll-smooth">
-                  {featuredAlumni.map((alum) => (
+                  {featuredfilteredAlumni.map((alum) => (
                     <motion.div key={`feat-${alum.user_id}`} whileHover={{ y: -5 }} className="flex-shrink-0 w-72">
                       <Card 
                         className="relative overflow-hidden border-none shadow-xl bg-gradient-to-br from-[#002147] to-[#003366] text-white p-6 h-44 flex flex-col justify-between cursor-pointer group rounded-[2rem]"
@@ -521,7 +523,7 @@ const AlumniDirectory = () => {
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   <AnimatePresence mode="popLayout">
-                    {alumni.map((alum, index) => (
+                    {filteredAlumni.map((alum, index) => (
                       <motion.div
                         key={`${alum.user_id}-${index}`}
                         layout
