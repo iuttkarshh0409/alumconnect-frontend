@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@clerk/clerk-react";
 import axios from "axios";
@@ -148,12 +147,18 @@ const AlumniDirectory = () => {
       const featured = response.data.filter(a => a.open_to_refer || a.is_live);
       setFeaturedAlumni(featured.slice(0, 10));
 
-    } catch (error) {
+  } catch (error) {
+      if (axios.isCancel(error) || error.name === "CanceledError") return;
       toast.error("Failed to load alumni");
     } finally {
       setLoading(false);
     }
-  }, [filters, getToken, isLoaded, isSignedIn]);
+  };
+
+  run();
+  return () => controller.abort();
+}, [filters, getToken, isLoaded, isSignedIn]);
+ 
   const filteredAlumni = useMemo(() => {
   if (!searchTerm) return rawAlumni;
   const lower = searchTerm.toLowerCase();
